@@ -307,6 +307,12 @@ a {
     line-height: 1.6;
 }
 
+.error-message.success-message {
+    border-color: #c9e6df;
+    background: #f1faf7;
+    color: #267c71;
+}
+
 @media (max-width: 800px) {
     .auth-layout {
         grid-template-columns: minmax(260px, 0.8fr) minmax(390px, 1.2fr);

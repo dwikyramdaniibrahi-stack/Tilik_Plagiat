@@ -1,5 +1,7 @@
 FROM php:8.3-apache
 
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+
 RUN apt-get update \
     && apt-get install -y --no-install-recommends libcurl4-openssl-dev libonig-dev \
     && docker-php-ext-install -j"$(nproc)" curl mbstring pdo_mysql \
@@ -8,6 +10,9 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /var/www/html
+COPY composer.json composer.lock ./
+RUN composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
+
 COPY . /var/www/html/
 
 EXPOSE 8080

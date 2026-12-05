@@ -1,7 +1,10 @@
 const loginForm = document.querySelector('#loginForm');
 const registerForm = document.querySelector('#registerForm');
+const verifyForm = document.querySelector('#verifyForm');
+const resendForm = document.querySelector('#resendForm');
 const loginSwitch = document.querySelector('#loginSwitch');
 const registerSwitch = document.querySelector('#registerSwitch');
+const verifySwitch = document.querySelector('#verifySwitch');
 const authMessage = document.querySelector('#authMessage');
 const provinceSelect = document.querySelector('#provinceCode');
 const regencySelect = document.querySelector('#regencyCode');
@@ -11,7 +14,17 @@ const regionStatus = document.querySelector('#regionStatus');
 let regencyRequest;
 
 const statusMessages = {
-    registered: 'Akun berhasil dibuat. Silakan masuk.',
+    'verification-sent': 'Kode OTP telah dikirim. Masukkan kode tersebut untuk memverifikasi email.',
+    'verify-required': 'Verifikasi email Anda terlebih dahulu sebelum masuk.',
+    verified: 'Email berhasil diverifikasi. Silakan masuk.',
+    'already-verified': 'Email ini sudah terverifikasi. Silakan masuk.',
+    'verification-invalid': 'Kode OTP tidak benar atau sudah tidak berlaku. Periksa kode atau kirim ulang.',
+    'verification-expired': 'Kode OTP sudah kedaluwarsa. Minta kode baru.',
+    'verification-attempts': 'Batas percobaan kode tercapai. Minta kode baru.',
+    'verification-missing': 'Kode OTP tidak ditemukan. Minta kode baru.',
+    'verification-cooldown': 'Tunggu satu menit sebelum meminta kode baru.',
+    'verification-rate-limit': 'Batas pengiriman kode harian tercapai. Coba lagi besok.',
+    'email-error': 'Email belum dapat dikirim. Periksa konfigurasi SMTP atau coba kirim ulang.',
     'login-invalid': 'Email atau kata sandi tidak cocok.',
     name: 'Nama lengkap harus berisi 2 sampai 100 karakter.',
     email: 'Masukkan alamat email yang valid, maksimal 254 byte.',
@@ -27,32 +40,50 @@ const statusMessages = {
 
 function setMode(mode) {
     const registering = mode === 'register';
-    loginForm.hidden = registering;
+    const verifying = mode === 'verify';
+    loginForm.hidden = registering || verifying;
     registerForm.hidden = !registering;
+    verifyForm.hidden = !verifying;
+    resendForm.hidden = !verifying;
     loginSwitch.hidden = registering;
     registerSwitch.hidden = !registering;
+    verifySwitch.hidden = !verifying;
     document.querySelector('#formEyebrow').textContent =
-        registering ? 'MULAI DARI SINI' : 'SELAMAT DATANG KEMBALI';
+        registering ? 'MULAI DARI SINI' : (verifying ? 'VERIFIKASI EMAIL' : 'SELAMAT DATANG KEMBALI');
     document.querySelector('#formTitle').textContent =
-        registering ? 'Buat akun Tilik' : 'Masuk ke Tilik';
+        registering ? 'Buat akun Tilik' : (verifying ? 'Verifikasi email' : 'Masuk ke Tilik');
     document.querySelector('#formDescription').textContent = registering
         ? 'Daftar untuk masuk ke ruang kerja pemeriksa kemiripan.'
-        : 'Masuk untuk melanjutkan pemeriksaan naskah Anda.';
+        : (verifying
+            ? 'Masukkan kode OTP yang dikirim ke alamat email Anda.'
+            : 'Masuk untuk melanjutkan pemeriksaan naskah Anda.');
 }
 
-function showMessage(message) {
+function showMessage(message, success = false) {
     authMessage.textContent = message;
+    authMessage.classList.toggle('success-message', success);
     authMessage.hidden = false;
 }
 
 const params = new URLSearchParams(window.location.search);
-const requestedMode = params.get('mode') === 'register' ? 'register' : 'login';
+const requestedMode = ['register', 'verify'].includes(params.get('mode')) ? params.get('mode') : 'login';
 setMode(requestedMode);
 
-const statusMessage = statusMessages[params.get('status')];
+const status = params.get('status');
+const statusMessage = statusMessages[status];
 if (statusMessage) {
-    showMessage(statusMessage);
+    const successStatuses = ['verification-sent', 'verified', 'already-verified'];
+    showMessage(statusMessage, successStatuses.includes(status));
 }
+
+const verificationEmail = params.get('email') || '';
+const verifyEmailInput = document.querySelector('#verifyEmail');
+const resendEmailInput = document.querySelector('#resendEmail');
+verifyEmailInput.value = verificationEmail;
+resendEmailInput.value = verificationEmail;
+verifyEmailInput.addEventListener('input', () => {
+    resendEmailInput.value = verifyEmailInput.value.trim();
+});
 
 document.querySelector('#showRegister').addEventListener('click', (event) => {
     event.preventDefault();
@@ -68,7 +99,14 @@ document.querySelector('#showLogin').addEventListener('click', (event) => {
     setMode('login');
 });
 
-for (const form of [loginForm, registerForm]) {
+document.querySelector('#showLoginFromVerify').addEventListener('click', (event) => {
+    event.preventDefault();
+    history.replaceState(null, '', 'index.html?mode=login');
+    authMessage.hidden = true;
+    setMode('login');
+});
+
+for (const form of [loginForm, registerForm, verifyForm, resendForm]) {
     form.addEventListener('submit', (event) => {
         const tokenField = form.querySelector('[data-csrf-token]');
         if (!tokenField.value) {

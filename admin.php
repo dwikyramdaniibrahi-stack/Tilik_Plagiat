@@ -92,7 +92,7 @@ $statusMessages = [
 
 try {
     $users = $database->query(
-        'SELECT id, display_name, email, role, province_name, regency_name, created_at
+        'SELECT id, display_name, email, email_verified_at, role, province_name, regency_name, created_at
          FROM users ORDER BY created_at DESC, id DESC LIMIT 500'
     )->fetchAll();
 } catch (PDOException $exception) {
@@ -144,6 +144,7 @@ $message = is_string($status) ? ($statusMessages[$status] ?? '') : '';
                     <tr>
                         <th>Nama</th>
                         <th>Email</th>
+                        <th>Verifikasi email</th>
                         <th>Wilayah</th>
                         <th>Dibuat</th>
                         <th>Peran</th>
@@ -154,6 +155,7 @@ $message = is_string($status) ? ($statusMessages[$status] ?? '') : '';
                         <tr>
                             <td><?= escapeHtml($user['display_name']) ?></td>
                             <td><?= escapeHtml($user['email']) ?></td>
+                            <td><?= $user['email_verified_at'] !== null ? 'Terverifikasi' : 'Belum terverifikasi' ?></td>
                             <td><?= escapeHtml(trim($user['regency_name'] . ', ' . $user['province_name'], ', ')) ?></td>
                             <td><?= escapeHtml($user['created_at']) ?></td>
                             <td>
