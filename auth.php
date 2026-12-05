@@ -1,22 +1,58 @@
 <?php
 require_once __DIR__ . '/includes/session.php';
 
+function expectsJsonResponse(): bool
+{
+    $requestedWith = $_SERVER['HTTP_X_REQUESTED_WITH'] ?? '';
+    $accept = $_SERVER['HTTP_ACCEPT'] ?? '';
+    return $requestedWith === 'fetch' ||
+        (is_string($accept) && strpos($accept, 'application/json') !== false);
+}
+
+function respondWithJson(array $payload, int $statusCode = 200): void
+{
+    http_response_code($statusCode);
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+    echo json_encode($payload, JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
 function redirectToAuthPage(string $mode, string $status): void
 {
+    if (expectsJsonResponse()) {
+        $messages = [
+            'csrf' => 'Sesi formulir tidak valid. Muat ulang halaman, lalu coba lagi.',
+            'invalid' => 'Periksa kembali data yang dimasukkan.',
+            'name' => 'Nama lengkap harus berisi 2 sampai 100 karakter.',
+            'email' => 'Masukkan alamat email yang valid, maksimal 254 byte.',
+            'region' => 'Pilih provinsi dan kabupaten/kota yang valid sebelum mendaftar.',
+            'password' => 'Kata sandi harus berisi 8 sampai 72 byte.',
+            'password-mismatch' => 'Konfirmasi kata sandi belum sama.',
+            'exists' => 'Email tersebut sudah terdaftar. Silakan masuk atau gunakan email lain.',
+            'database' => 'Data pendaftaran gagal disimpan. Periksa koneksi database.',
+        ];
+        $statusCodes = [
+            'csrf' => 403,
+            'invalid' => 400,
+            'exists' => 409,
+            'database' => 503,
+        ];
+        respondWithJson([
+            'ok' => false,
+            'error' => $messages[$status] ?? 'Pendaftaran tidak dapat diproses.',
+        ], $statusCodes[$status] ?? 422);
+    }
+
     $query = http_build_query(['mode' => $mode, 'status' => $status]);
     header('Location: index.html?' . $query);
     exit;
 }
 
-function redirectToVerification(string $email, string $status): void
+function maskEmailAddress(string $email): string
 {
-    $query = http_build_query([
-        'mode' => 'verify',
-        'email' => $email,
-        'status' => $status,
-    ]);
-    header('Location: index.html?' . $query);
-    exit;
+    $parts = explode('@', $email, 2);
+    return substr($parts[0], 0, 1) . '***@' . $parts[1];
 }
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -26,7 +62,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 $submittedMode = $_POST['action'] ?? '';
 $mode = is_string($submittedMode) ? $submittedMode : '';
-if (!in_array($mode, ['login', 'register', 'verify', 'resend'], true)) {
+if (!in_array($mode, ['login', 'register'], true)) {
     redirectToAuthPage('login', 'invalid');
 }
 $email = $_POST['email'] ?? '';
@@ -34,69 +70,7 @@ $email = is_string($email) ? strtolower(trim($email)) : '';
 $token = $_POST['csrf_token'] ?? '';
 
 if (!is_string($token) || !hash_equals(csrfToken(), $token)) {
-    if ($mode === 'verify' || $mode === 'resend') {
-        redirectToVerification($email, 'csrf');
-    }
     redirectToAuthPage($mode, 'csrf');
-}
-
-if ($mode === 'verify' || $mode === 'resend') {
-    if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 254) {
-        redirectToVerification('', 'email');
-    }
-
-    try {
-        require_once __DIR__ . '/config/database.php';
-        require_once __DIR__ . '/includes/email-verification.php';
-        $database = getDatabase();
-        $userStatement = $database->prepare(
-            'SELECT id, display_name, email, email_verified_at FROM users WHERE email = :email LIMIT 1'
-        );
-        $userStatement->execute(['email' => $email]);
-        $user = $userStatement->fetch();
-        if (!$user) {
-            redirectToVerification($email, 'verification-invalid');
-        }
-
-        if ($user['email_verified_at'] !== null) {
-            redirectToAuthPage('login', 'already-verified');
-        }
-
-        if ($mode === 'verify') {
-            $code = $_POST['otp'] ?? '';
-            if (!is_string($code) || !preg_match('/^\d{6}$/', $code)) {
-                redirectToVerification($email, 'verification-invalid');
-            }
-
-            $result = verifyEmailCode($database, (int) $user['id'], $code);
-            if ($result === 'verified') {
-                redirectToAuthPage('login', 'verified');
-            }
-            if ($result === 'already-verified') {
-                redirectToAuthPage('login', 'already-verified');
-            }
-
-            redirectToVerification($email, 'verification-' . $result);
-        }
-
-        try {
-            $code = createEmailVerificationCode($database, (int) $user['id']);
-        } catch (EmailVerificationRateLimitException $exception) {
-            redirectToVerification($email, $exception->getMessage());
-        }
-
-        try {
-            sendEmailVerificationCode($user['email'], $user['display_name'], $code);
-        } catch (Throwable $exception) {
-            error_log('Tilik verification email delivery failed: ' . $exception->getMessage());
-            redirectToVerification($email, 'email-error');
-        }
-
-        redirectToVerification($email, 'verification-sent');
-    } catch (PDOException $exception) {
-        error_log('Tilik email verification database error: ' . $exception->getMessage());
-        redirectToVerification($email, 'database');
-    }
 }
 
 $password = $_POST['password'] ?? '';
@@ -119,12 +93,14 @@ if (
     redirectToAuthPage($mode, 'invalid');
 }
 
+$email = strtolower(trim($email));
+
 if ($mode === 'login') {
     try {
         require_once __DIR__ . '/config/database.php';
         $database = getDatabase();
         $statement = $database->prepare(
-            'SELECT id, display_name, email, password_hash, role, email_verified_at
+            'SELECT id, display_name, email, password_hash, role
              FROM users WHERE email = :email LIMIT 1'
         );
         $statement->execute(['email' => $email]);
@@ -136,10 +112,6 @@ if ($mode === 'login') {
 
     if (!$user || !password_verify($password, $user['password_hash'])) {
         redirectToAuthPage('login', 'login-invalid');
-    }
-
-    if ($user['email_verified_at'] === null) {
-        redirectToVerification($email, 'verify-required');
     }
 
     session_regenerate_id(true);
@@ -187,13 +159,41 @@ if (
 
 try {
     require_once __DIR__ . '/config/database.php';
-    require_once __DIR__ . '/includes/email-verification.php';
+    require_once __DIR__ . '/config/mail.php';
     $database = getDatabase();
+    $database->exec(
+        'DELETE FROM pending_registrations WHERE otp_expires_at <= UTC_TIMESTAMP()'
+    );
     $database->beginTransaction();
     try {
+        $existingUser = $database->prepare('SELECT id FROM users WHERE email = :email FOR UPDATE');
+        $existingUser->execute(['email' => $email]);
+        if ($existingUser->fetch()) {
+            $database->rollBack();
+            redirectToAuthPage('register', 'exists');
+        }
+
+        $otp = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
         $statement = $database->prepare(
-            'INSERT INTO users (display_name, email, password_hash, role, email_verified_at, province_code, province_name, regency_code, regency_name)
-             VALUES (:display_name, :email, :password_hash, \'user\', NULL, :province_code, :province_name, :regency_code, :regency_name)'
+            'INSERT INTO pending_registrations
+                (display_name, email, password_hash, province_code, province_name,
+                 regency_code, regency_name, otp_hash, otp_expires_at, attempts, last_sent_at)
+             VALUES
+                (:display_name, :email, :password_hash, :province_code, :province_name,
+                 :regency_code, :regency_name, :otp_hash,
+                 DATE_ADD(UTC_TIMESTAMP(), INTERVAL 10 MINUTE), 0, UTC_TIMESTAMP())
+             ON DUPLICATE KEY UPDATE
+                display_name = VALUES(display_name),
+                password_hash = VALUES(password_hash),
+                province_code = VALUES(province_code),
+                province_name = VALUES(province_name),
+                regency_code = VALUES(regency_code),
+                regency_name = VALUES(regency_name),
+                otp_hash = VALUES(otp_hash),
+                otp_expires_at = VALUES(otp_expires_at),
+                attempts = 0,
+                last_sent_at = UTC_TIMESTAMP(),
+                created_at = UTC_TIMESTAMP()'
         );
         $statement->execute([
             'display_name' => $displayName,
@@ -203,9 +203,8 @@ try {
             'province_name' => $provinceName,
             'regency_code' => $regencyCode,
             'regency_name' => $regencyName,
+            'otp_hash' => password_hash($otp, PASSWORD_DEFAULT),
         ]);
-        $userId = (int) $database->lastInsertId();
-        $code = createEmailVerificationCode($database, $userId);
         $database->commit();
     } catch (Throwable $exception) {
         if ($database->inTransaction()) {
@@ -222,11 +221,27 @@ try {
     redirectToAuthPage('register', 'database');
 }
 
-try {
-    sendEmailVerificationCode($email, $displayName, $code);
-} catch (Throwable $exception) {
-    error_log('Tilik verification email delivery failed: ' . $exception->getMessage());
-    redirectToVerification($email, 'email-error');
+$_SESSION['pending_email'] = $email;
+if (!sendOtpEmail($email, $displayName, $otp)) {
+    if (expectsJsonResponse()) {
+        respondWithJson([
+            'ok' => false,
+            'error' => 'Kode verifikasi gagal dikirim. Periksa pengaturan email server.',
+            'email_masked' => maskEmailAddress($email),
+            'resend_after' => 60,
+        ], 502);
+    }
+    header('Location: index.html?mode=verify&status=mail-failed');
+    exit;
 }
 
-redirectToVerification($email, 'verification-sent');
+if (expectsJsonResponse()) {
+    respondWithJson([
+        'ok' => true,
+        'email_masked' => maskEmailAddress($email),
+        'resend_after' => 60,
+    ]);
+}
+
+header('Location: index.html?mode=verify&status=otp-sent');
+exit;

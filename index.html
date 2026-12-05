@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#f3f7fa">
     <title>Masuk — Tilik</title>
-    <link rel="stylesheet" href="auth.css?v=20261205-email-otp">
-    <script src="auth.js?v=20261205-email-otp" defer></script>
+    <link rel="stylesheet" href="auth.css?v=20261205-otp-modal">
+    <script src="auth.js?v=20261205-otp-modal-fix1" defer></script>
 </head>
 <body>
     <main class="auth-layout">
@@ -65,24 +65,6 @@
                     <button class="auth-submit" type="submit">Buat akun<span aria-hidden="true">→</span></button>
                 </form>
 
-                <form class="auth-form" id="verifyForm" method="post" action="auth.php" hidden>
-                    <input type="hidden" name="action" value="verify">
-                    <input type="hidden" name="csrf_token" data-csrf-token>
-                    <label for="verifyEmail">Email</label>
-                    <input id="verifyEmail" name="email" type="email" autocomplete="email" maxlength="254" required>
-                    <label for="verificationCode">Kode OTP</label>
-                    <input id="verificationCode" name="otp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" placeholder="6 digit kode" aria-describedby="verificationHelp" required>
-                    <p class="region-status" id="verificationHelp">Kode berlaku selama 10 menit. Periksa juga folder spam.</p>
-                    <button class="auth-submit" type="submit">Verifikasi email<span aria-hidden="true">→</span></button>
-                </form>
-
-                <form class="auth-form" id="resendForm" method="post" action="auth.php" hidden>
-                    <input type="hidden" name="action" value="resend">
-                    <input type="hidden" name="csrf_token" data-csrf-token>
-                    <input id="resendEmail" name="email" type="hidden">
-                    <button class="auth-submit" type="submit">Kirim ulang kode<span aria-hidden="true">→</span></button>
-                </form>
-
                 <p class="auth-switch" id="loginSwitch">
                     Belum punya akun?
                     <a href="index.html?mode=register" id="showRegister">Daftar sekarang</a>
@@ -91,13 +73,27 @@
                     Sudah punya akun?
                     <a href="index.html?mode=login" id="showLogin">Masuk</a>
                 </p>
-                <p class="auth-switch" id="verifySwitch" hidden>
-                    Email sudah diverifikasi?
-                    <a href="index.html?mode=login" id="showLoginFromVerify">Masuk</a>
-                </p>
                 <p class="auth-disclaimer">Analisis lokal diproses di browser. Jika pencarian sumber daring dijalankan, naskah dikirim ke server Tilik; penyedia pencarian menerima kata kunci dan beberapa frasa pendek, bukan naskah lengkap. Data akun disimpan untuk autentikasi.</p>
             </div>
         </section>
     </main>
+    <div class="verify-modal" id="verifyModal" role="dialog" aria-modal="true" aria-labelledby="verifyModalTitle" hidden>
+        <div class="verify-modal-backdrop" data-close-verify></div>
+        <section class="verify-modal-card">
+            <p class="eyebrow">VERIFIKASI EMAIL</p>
+            <h2 id="verifyModalTitle">Verifikasi email</h2>
+            <p class="auth-description">Kode dikirim ke <strong id="verificationEmailStatus"></strong>.</p>
+            <p class="error-message" id="verifyMessage" role="alert" aria-live="polite" hidden></p>
+            <form class="auth-form" id="verifyForm">
+                <input type="hidden" name="csrf_token" data-csrf-token>
+                <label for="verificationCode">Kode OTP</label>
+                <input id="verificationCode" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" placeholder="Masukkan 6 digit kode" required>
+                <p class="region-status">Kode berlaku selama 10 menit.</p>
+                <button class="auth-submit" id="verifySubmitButton" type="submit">Verifikasi email<span aria-hidden="true">→</span></button>
+            </form>
+            <button class="auth-submit verify-modal-resend" id="resendOtpButton" type="button" disabled>Kirim ulang kode (60)<span aria-hidden="true">↻</span></button>
+            <button class="verify-modal-cancel" id="closeVerifyModal" type="button">Tutup / Batal</button>
+        </section>
+    </div>
 </body>
 </html>

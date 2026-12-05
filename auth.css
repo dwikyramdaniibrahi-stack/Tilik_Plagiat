@@ -265,6 +265,11 @@ a {
     background: var(--teal-dark);
 }
 
+.auth-submit:disabled {
+    cursor: not-allowed;
+    opacity: 0.65;
+}
+
 .auth-submit span {
     font-size: 17px;
 }
@@ -361,5 +366,108 @@ a {
 
     .auth-card h2 {
         font-size: 27px;
+    }
+}
+
+.verify-modal[hidden] {
+    display: none;
+}
+
+.verify-modal {
+    position: fixed;
+    z-index: 1000;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: 22px;
+}
+
+.verify-modal-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(15, 27, 32, 0.62);
+    animation: verifyBackdropIn 180ms ease-out both;
+}
+
+.verify-modal-card {
+    position: relative;
+    width: min(100%, 430px);
+    max-height: min(90vh, 680px);
+    overflow-y: auto;
+    padding: 32px;
+    border: 1px solid #e8edef;
+    border-radius: 16px;
+    background: #fff;
+    box-shadow: 0 24px 80px rgba(13, 36, 39, 0.24);
+    animation: verifyCardIn 220ms ease-out both;
+}
+
+.verify-modal-card .eyebrow {
+    margin-bottom: 10px;
+}
+
+.verify-modal-card h2 {
+    margin: 0;
+    font-family: var(--serif);
+    font-size: 26px;
+    letter-spacing: -1px;
+}
+
+.verify-modal-card .auth-description {
+    margin-bottom: 20px;
+    overflow-wrap: anywhere;
+}
+
+.verify-modal-card .auth-description strong {
+    color: var(--teal-dark);
+}
+
+.verify-modal-resend {
+    width: 100%;
+}
+
+.verify-modal-cancel {
+    display: block;
+    margin: 14px auto 0;
+    padding: 8px 12px;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.verify-modal-cancel:hover {
+    color: var(--ink);
+}
+
+body.verify-modal-open {
+    overflow: hidden;
+}
+
+@keyframes verifyBackdropIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes verifyCardIn {
+    from { opacity: 0; transform: translateY(12px) scale(0.98); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (max-width: 480px) {
+    .verify-modal {
+        padding: 14px;
+    }
+
+    .verify-modal-card {
+        padding: 25px 20px;
+        border-radius: 13px;
+    }
+
+    .verify-modal-card h2 {
+        font-size: 23px;
     }
 }
