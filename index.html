@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#f3f7fa">
     <title>Masuk — Tilik</title>
-    <link rel="stylesheet" href="auth.css?v=20261205-otp-modal">
-    <script src="auth.js?v=20261205-otp-modal-fix1" defer></script>
+    <link rel="stylesheet" href="auth.css?v=20261206-no-otp">
+    <script src="auth.js?v=20261206-no-otp" defer></script>
 </head>
 <body>
     <main class="auth-layout">
@@ -77,23 +77,5 @@
             </div>
         </section>
     </main>
-    <div class="verify-modal" id="verifyModal" role="dialog" aria-modal="true" aria-labelledby="verifyModalTitle" hidden>
-        <div class="verify-modal-backdrop" data-close-verify></div>
-        <section class="verify-modal-card">
-            <p class="eyebrow">VERIFIKASI EMAIL</p>
-            <h2 id="verifyModalTitle">Verifikasi email</h2>
-            <p class="auth-description">Kode dikirim ke <strong id="verificationEmailStatus"></strong>.</p>
-            <p class="error-message" id="verifyMessage" role="alert" aria-live="polite" hidden></p>
-            <form class="auth-form" id="verifyForm">
-                <input type="hidden" name="csrf_token" data-csrf-token>
-                <label for="verificationCode">Kode OTP</label>
-                <input id="verificationCode" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" placeholder="Masukkan 6 digit kode" required>
-                <p class="region-status">Kode berlaku selama 10 menit.</p>
-                <button class="auth-submit" id="verifySubmitButton" type="submit">Verifikasi email<span aria-hidden="true">→</span></button>
-            </form>
-            <button class="auth-submit verify-modal-resend" id="resendOtpButton" type="button" disabled>Kirim ulang kode (60)<span aria-hidden="true">↻</span></button>
-            <button class="verify-modal-cancel" id="closeVerifyModal" type="button">Tutup / Batal</button>
-        </section>
-    </div>
 </body>
 </html>

@@ -3,9 +3,6 @@
     "description": "Tilik plagiarism checking web application.",
     "type": "project",
     "license": "proprietary",
-    "require": {
-        "phpmailer/phpmailer": "^7.0"
-    },
     "config": {
         "sort-packages": true
     }
